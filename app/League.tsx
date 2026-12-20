@@ -1,49 +1,39 @@
 "use client";
-import Link from "next/link";
-import {useState} from "react";
-export const names=["GEN","T1","HLE","DK","KT","DNF","BRO","NS","DRX","FOX"];
-export const games=Array.from({length:20},(_,i)=>{
- const w=Math.floor(i/5),j=i%5;
- const a=j===0?9:(w+j)%9,b=(w+9-j)%9;
- return {a,b,w,date:"03."+String(2+w*7+Math.floor(j/2)).padStart(2,"0"),time:j%2?"19:30":"17:00",x:i%3?2:i%2,y:i%3?i%2:2}
-});
-export function Nav({page}:{page:string}){
- return <header style={{display:"block",padding:"18px 3%",background:"#101022",borderBottom:"1px solid #363451"}}>
- <div className="flex justify-between items-center"><Link href="/" className="font-bold text-xl">◢ LCK MONITOR</Link><small>DEMO · 예시 데이터</small></div>
- <div className="flex gap-6 overflow-x-auto whitespace-nowrap mt-4 pb-2">
- {["대시보드","경기 일정","리그 기록"].map((s,i)=>{const p=["","matches","league"][i];return <Link key={s} href={"/"+p} aria-current={page===p?"page":undefined} style={{color:page===p?"#c4afff":"#eee",borderBottom:page===p?"2px solid #a78bfa":"none"}}>{s}</Link>})}
- {["팀 분석","선수 분석","경기 분석","밴픽 분석","데이터랩","아카이브"].map(s=><span key={s} className="text-slate-400">{s} (공사중)</span>)}</div></header>
+import {useEffect,useMemo,useState} from "react";
+import {CalendarDays,CalendarRange,LayoutList,ChartNoAxesCombined,Table2,Grid3X3,RotateCcw,ChevronLeft,ChevronRight} from "lucide-react";
+import {Nav,DemoNotice,Panel,TeamBadge,Segments,Select,MatchCard,PageTitle,IconButton} from "./components";
+import {teams,matches,completedMatches,standings,finishedWeek,currentWeek,season,dateLabel,matchWinner} from "../lib/league-data";
+const selectTeams=[{value:"all",label:"전체 팀"},...teams.map(t=>({value:t.id,label:t.id}))];
+const weekOptions=[{value:"all",label:"전체 주차"},...Array.from({length:9},(_,i)=>({value:String(i+1),label:`${i+1}주차`}))];
+function Schedule(){
+  const [team,setTeam]=useState("all"),[status,setStatus]=useState("all"),[week,setWeek]=useState("all"),[mode,setMode]=useState("list"),[day,setDay]=useState(""),[month,setMonth]=useState(2);
+  useEffect(()=>{const read=()=>{const id=new URLSearchParams(location.search).get("team");if(id&&teams.some(t=>t.id===id))setTeam(id);else setTeam("all")};const select=(event:Event)=>{const id=(event as CustomEvent<string>).detail;if(teams.some(t=>t.id===id)){setTeam(id);setDay("")}};read();window.addEventListener("popstate",read);window.addEventListener("lck-team-filter",select);return ()=>{window.removeEventListener("popstate",read);window.removeEventListener("lck-team-filter",select)}},[]);
+  const filtered=useMemo(()=>matches.filter(m=>(team==="all"||m.home===team||m.away===team)&&(status==="all"||m.status===status)&&(week==="all"||m.week===+week)),[team,status,week]);
+  const list=filtered.filter(m=>!day||m.date===day);
+  const groups=[...new Set(list.map(m=>m.date))];
+  const days=new Date(Date.UTC(2026,month+1,0)).getUTCDate(),first=new Date(Date.UTC(2026,month,1)).getUTCDay();
+  function reset(){setTeam("all");setStatus("all");setWeek("all");setDay("");setMonth(2)}
+  return <><PageTitle title="경기 일정" subtitle="정규 시즌 경기 일정 및 세트별 결과 · 한국 시간(KST)" icon={<CalendarDays size={52}/>}/>
+  <div className="scheduleSummary">{[{label:"전체 경기",n:matches.length},{label:"종료 경기",n:completedMatches.length},{label:"예정 경기",n:matches.length-completedMatches.length},{label:"시즌 진행률",n:Math.round(completedMatches.length/matches.length*100)+"%"}].map(s=><div className="summaryTile" key={s.label}><span>{s.label}</span><strong>{s.n}</strong></div>)}</div>
+  <Panel title="경기 목록" action={<Segments label="일정 보기 방식" value={mode} onChange={v=>{setMode(v);setDay("")}} options={[{label:"목록",value:"list"},{label:"달력",value:"calendar"}]}/>}>
+   <div className="filterBar"><div className="filterFields"><Select label="팀 필터" value={team} onChange={v=>{setTeam(v);setDay("")}} options={selectTeams}/><Select label="경기 상태" value={status} onChange={v=>{setStatus(v);setDay("")}} options={[{value:"all",label:"전체 상태"},{value:"scheduled",label:"예정"},{value:"completed",label:"종료"}]}/><Select label="경기 주차" value={week} onChange={v=>{setWeek(v);setDay("");if(v!=="all")setMonth(new Date(matches.find(m=>m.week===+v)!.date+"T00:00:00Z").getUTCMonth())}} options={weekOptions}/></div><button className="resetBtn" onClick={reset}><RotateCcw size={15}/> 초기화</button></div>
+   {mode==="calendar"&&<div className="calendar"><div className="calendarHeader"><IconButton label="이전 달" disabled={month<=2} onClick={()=>{setMonth(v=>v-1);setDay("")}}><ChevronLeft size={20}/></IconButton><h3>2026년 {month+1}월</h3><IconButton label="다음 달" disabled={month>=4} onClick={()=>{setMonth(v=>v+1);setDay("")}}><ChevronRight size={20}/></IconButton></div><div className="calendarGrid">{["일","월","화","수","목","금","토"].map(d=><div className="weekday" key={d}>{d}</div>)}{Array.from({length:first},(_,i)=><div className="calendarCell blank" key={"blank"+i}/>)}{Array.from({length:days},(_,i)=>{const d=`2026-${String(month+1).padStart(2,"0")}-${String(i+1).padStart(2,"0")}`;const games=filtered.filter(m=>m.date===d);return <button key={d} className="calendarCell" disabled={!games.length} aria-pressed={day===d} onClick={()=>setDay(day===d?"":d)}><span>{i+1}</span>{games.map(m=><small key={m.id}>{m.home} · {m.away}</small>)}</button>})}</div></div>}
+   <div className="listLabel"><span aria-live="polite">{day?dateLabel(day):"전체 날짜"} · {list.length}경기</span>{day&&<button onClick={()=>setDay("")}>날짜 선택 해제</button>}</div>
+   {!list.length&&<div className="noData">조건에 맞는 경기가 없습니다.</div>}
+   {groups.map(date=><section className="matchDay" key={date}><h3><CalendarDays size={16}/>{dateLabel(date)}<span>{list.find(m=>m.date===date)!.week}주차</span></h3>{list.filter(m=>m.date===date).map(m=><MatchCard key={m.id} match={m}/>)}</section>)}
+  </Panel></>
 }
-export default function League({page}:{page:string}){
- const [team,T]=useState("전체 팀"),[status,S]=useState("전체"),[week,W]=useState(3),[sort,F]=useState("매치 승");
- const [mode,M]=useState(false),[day,D]=useState("");
- const schedule=page==="matches";
- const rows=names.map((name,i)=>{
- let wins=0,loss=0,x=0,y=0;
- const form=games.filter(g=>g.w<week&&(g.a===i||g.b===i)).map(g=>{
- const [a,b]=g.a===i?[g.x,g.y]:[g.y,g.x];x+=a;y+=b;if(a>b)wins++;else loss++;return a>b?"승":"패"});
- return {name,wins,loss,x,y,form}
- }).sort((a,b)=>sort==="세트 득실"?b.x-b.y-a.x+a.y:b.wins-a.wins||b.x-b.y-a.x+a.y);
- const opts=(items:string[],v:string,set:(s:string)=>void,label:string)=><select aria-label={label} className="rounded-lg border border-violet-400/30 bg-[#22203e] p-2" value={v} onChange={e=>set(e.target.value)}>{items.map(t=><option key={t}>{t}</option>)}</select>;
- const filtered=games.filter(g=>(team==="전체 팀"||[names[g.a],names[g.b]].includes(team))&&(status==="전체"||status===(g.w===3?"예정":"종료")));
- const list=filtered.filter(g=>!day||g.date===day);
- return <div className="min-h-screen bg-[#0c0c19]"><Nav page={page}/><main className="max-w-6xl mx-auto p-5 md:p-10">
- <section className="rounded-2xl bg-gradient-to-r from-indigo-950 via-violet-950 to-[#16152c] p-7 mb-6"><small>2026 LCK　/　정규 시즌</small><h1 className="text-3xl font-bold my-3">{schedule?"경기 일정":"리그 기록"}</h1>{schedule?"3월 · 한국 시간(KST) · 3전 2선승제":"종료된 매치 기준 · "+week*5+"경기 집계"}</section>
- <div className="flex gap-3 flex-wrap mb-5">{schedule?<>{opts(["전체 팀",...names],team,T,"팀")}{opts(["전체","예정","종료"],status,S,"상태")}</>:<>{opts(["1주차","2주차","3주차"],week+"주차",s=>W(parseInt(s)),"누적 기준")}{opts(["매치 승","세트 득실"],sort,F,"정렬")}</>}</div>
- <button className="cursor-pointer rounded-lg bg-violet-500/20 px-4 py-2 mb-4 hover:bg-violet-500/40" aria-pressed={mode} onClick={()=>{M(!mode);D("")}}>{schedule?(mode?"목록 보기":"3월 달력 보기"):(mode?"순위표 보기":"상대 전적 보기")}</button>
- {schedule&&mode&&<section className="grid grid-cols-7 gap-1 mb-6 text-center">
- {Array.from("일월화수목금토").map(s=><small key={s}>{s}</small>)}
- {Array.from({length:31},(_,i)=>{
- const d="03."+String(i+1).padStart(2,"0"),n=filtered.filter(g=>g.date===d).length;
- return <button key={d} disabled={!n} aria-pressed={day===d} onClick={()=>D(day===d?"":d)} className="rounded-lg bg-violet-400/15 py-3 disabled:opacity-40 enabled:cursor-pointer enabled:hover:bg-violet-500/40 aria-pressed:bg-violet-600">{i+1}<small className="block text-xs">{n?n+"경기":"　"}</small></button>
- })}</section>}
- {schedule&&<div className="flex justify-between text-sm text-violet-300"><span aria-live="polite">{day||"전체 날짜"} · {list.length}경기</span><button className="cursor-pointer" onClick={()=>{D("");T("전체 팀");S("전체")}}>조건 초기화</button></div>}
- {schedule?<>{!list.length&&"조건에 맞는 경기가 없습니다."}{list.map((g,i)=><div key={g.date+g.time}>
- {list[i-1]?.date!==g.date&&<h2 className="mt-6 mb-2 font-bold text-violet-300">{g.date}　·　{g.w+1}주차</h2>}
- <details className="mb-2 rounded-xl bg-[#17172a] open:ring-1 open:ring-violet-400/50"><summary className="cursor-pointer hover:bg-violet-400/20 grid grid-cols-5 text-center items-center py-5 mb-2 rounded-xl bg-[#19192e] border border-white/10"><small>{g.time}</small><b>{names[g.a]}</b><strong className="text-lg">{g.w===3?"VS":g.x+" : "+g.y}</strong><b>{names[g.b]}</b><small className={g.w===3?"text-violet-300":"text-slate-400"}>{g.w===3?"예정":"종료"} ⌄</small></summary><div className="p-4 text-center text-sm text-violet-200">{g.w===3?"3전 2선승 · 경기 시작 전":Array.from({length:g.x+g.y},(_,k)=><span className="inline-block mx-3" key={k}>{k+1}세트 · {names[(k===1&&g.x+g.y===3)?(g.x>g.y?g.b:g.a):(g.x>g.y?g.a:g.b)]} 승</span>)}</div></details></div>)}</>:mode?<section className="overflow-auto"><p className="mb-3 text-sm text-slate-300">행 팀 기준 매치 승–패 · — 미대결</p><table className="w-full min-w-[730px] text-center"><thead><tr><th>팀</th>{names.map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{names.map((t,i)=><tr key={t}><th className="sticky left-0 bg-[#17172a] p-3">{t}</th>{names.map((u,j)=>{
- const pair=games.filter(g=>g.w<week&&((g.a===i&&g.b===j)||(g.b===i&&g.a===j)));
- const win=pair.filter(g=>(g.x>g.y?g.a:g.b)===i).length;
- return <td key={u} className={pair.length?(win?"bg-blue-500/25 text-blue-200":"bg-rose-500/20 text-rose-200"):"text-slate-500"}>{i===j?"×":pair.length?win+"–"+(pair.length-win):"—"}</td>
- })}</tr>)}</tbody></table></section>:<div className="overflow-auto rounded-xl bg-[#19192e]"><table className="w-full min-w-[660px] text-center"><thead className="bg-[#292647]"><tr>{["순번","팀","매치 승–패","승률","세트 승–패","득실","최근 결과"].map(s=><th className="p-4" key={s}>{s}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={r.name} className="border-t border-white/10 hover:bg-violet-400/10"><td className="p-4">{i+1}</td><th>{r.name}</th><td>{r.wins} – {r.loss}</td><td>{(100*r.wins/week).toFixed(1)}%</td><td>{r.x} – {r.y}</td><td>{r.x-r.y}</td><td>{r.form.map((s,j)=><span key={j} className={s==="승"?"text-teal-300 p-1":"text-rose-300 p-1"}>{s}</span>)}</td></tr>)}</tbody></table></div>}
- </main></div>
+function Records(){
+ const [week,setWeek]=useState(String(finishedWeek)),[sort,setSort]=useState("wins"),[mode,setMode]=useState("table");
+ const rows=standings(+week);
+ const ranks=new Map(rows.map((r,i)=>[r.team.id,i+1]));
+ const sorted=[...rows].sort((a,b)=>sort==="sets"?b.diff-a.diff||b.wins-a.wins:sort==="rate"?b.rate-a.rate||b.diff-a.diff:(ranks.get(a.team.id)!-ranks.get(b.team.id)!));
+ const played=completedMatches.filter(m=>m.week<=+week);
+ return <><PageTitle title="리그 기록" subtitle="팀별 매치 및 세트 기록 · 선택한 주차까지 누적 집계" icon={<ChartNoAxesCombined size={52}/>}/>
+ <div className="scheduleSummary">{[{label:"누적 경기",n:played.length},{label:"누적 세트",n:played.flatMap(m=>m.sets).length},{label:"선두 팀",n:rows[0].team.id},{label:"선두 팀 승률",n:rows[0].rate.toFixed(1)+"%"}].map(s=><div className="summaryTile" key={s.label}><span>{s.label}</span><strong>{s.n}</strong></div>)}</div>
+ <Panel title={mode==="table"?"리그 순위표":"팀 간 상대 전적"} action={<Segments label="리그 기록 보기" options={[{label:"순위표",value:"table"},{label:"상대 전적",value:"h2h"}]} value={mode} onChange={setMode}/>}>
+ <div className="filterBar"><div className="filterFields"><Select label="누적 기준 주차" options={Array.from({length:finishedWeek},(_,i)=>({label:`${i+1}주차까지`,value:String(i+1)}))} value={week} onChange={setWeek}/>{mode==="table"&&<Select label="순위표 정렬" options={[{label:"리그 순위",value:"wins"},{label:"세트 득실순",value:"sets"},{label:"승률순",value:"rate"}]} value={sort} onChange={setSort}/>}</div><span className="muted">매치 승 → 세트 득실 → 세트 승 기준</span></div>
+ {mode==="table"?<div className="tableScroll"><table className="recordTable"><thead><tr>{["순위","팀","경기","승","패","승률","세트 승","세트 패","득실","최근 경기"].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{sorted.map(r=><tr key={r.team.id}><td><span className={`rankNum ${ranks.get(r.team.id)!<4?"topRank":""}`}>{ranks.get(r.team.id)}</span></td><td><TeamBadge id={r.team.id}/><small className="teamFullName">{r.team.name}</small></td><td>{r.played}</td><td>{r.wins}</td><td>{r.losses}</td><td><div className="winRate"><span className="rateBar"><i style={{width:r.rate+"%"}}/></span>{r.rate.toFixed(1)}%</div></td><td>{r.sw}</td><td>{r.sl}</td><td className={r.diff>0?"positive":r.diff<0?"negative":""}>{r.diff>0?"+":""}{r.diff}</td><td><div className="form">{r.form.map((s,i)=><span key={i} className={s==="승"?"win":"loss"}>{s}</span>)}</div></td></tr>)}</tbody></table></div>:<><p className="recordNote">행에 표시된 팀의 매치 승–패 기준 · — 미대결</p><div className="tableScroll"><table className="recordTable headToHead"><thead><tr><th>팀</th>{teams.map(t=><th key={t.id}>{t.id}</th>)}</tr></thead><tbody>{teams.map(t=><tr key={t.id}><th><TeamBadge id={t.id}/></th>{teams.map(u=>{const pair=played.filter(m=>(m.home===t.id&&m.away===u.id)||(m.home===u.id&&m.away===t.id));const w=pair.filter(m=>matchWinner(m)===t.id).length;return <td key={u.id} className={t.id===u.id?"self":!pair.length?"unplayed":w>pair.length-w?"headWin":"headLoss"}>{t.id===u.id?"×":pair.length?w+" – "+(pair.length-w):"—"}</td>})}</tr>)}</tbody></table></div></>}
+ </Panel></>
 }
+export default function League({page}:{page:string}){return <><Nav page={page}/><main className="content detailPage"><DemoNotice/>{page==="/matches"?<Schedule/>:<Records/>}<footer className="footer"><span>LCK MONITOR</span><span>비공식 팬 프로젝트 · UI 데모</span></footer></main></>}

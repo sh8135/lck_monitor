@@ -1,52 +1,48 @@
 "use client";
 import {useState} from "react";
 import Link from "next/link";
-import {Zap,Trophy,Clock,Swords,Shield} from "lucide-react";
-import {Nav,games} from "./League";
-const teams=["GEN","T1","HLE","DK","KT","DNF","BRO","NS","DRX","FOX"];
-const colors=["#ffcf68","#ff5177","#ffa05d","#ac9aff","#43cdc4","#608bff","#75cb83","#fa6464","#91aaff","#ffc153"];
-const trend=teams.slice(0,5).map((_,i)=>[1,2,3].map(w=>100*games.filter(g=>g.w<w&&(g.x>g.y?g.a:g.b)===i).length/w));
+import {Trophy,Clock3,Swords,Shield,ChevronLeft,ChevronRight,ChartNoAxesCombined,CalendarDays} from "lucide-react";
+import {Nav,DemoNotice,Panel,TeamBadge,Segments,LinkAction,IconButton,MatchCard,navItems} from "./components";
+import {teams,standings,completedMatches,upcomingMatches,meta,stats,season,currentWeek,finishedWeek,dateLabel} from "../lib/league-data";
+const rankings=standings();
+const kpis=[{label:"경기 수",value:stats.matches,Icon:Trophy},{label:"평균 세트 시간",value:stats.avg,Icon:Clock3},{label:"블루 진영 승률",value:stats.blue+"%",Icon:Swords},{label:"레드 진영 승률",value:stats.red+"%",Icon:Shield}];
+const series=rankings.slice(0,5).map(r=>({id:r.team.id,color:r.team.color,values:Array.from({length:finishedWeek},(_,i)=>standings(i+1).find(s=>s.team.id===r.team.id)!.rate)}));
+function Trend(){
+ const [focus,setFocus]=useState<string|null>(null);
+ const [point,setPoint]=useState<number|null>(null);
+ return <><div className="chartLegend">{series.map(s=><button key={s.id} aria-pressed={focus===s.id} onClick={()=>setFocus(focus===s.id?null:s.id)} style={{opacity:focus&&focus!==s.id?0.4:1}}><i style={{background:s.color}}/>{s.id}</button>)}</div>
+ <div className="chartWrap"><svg role="img" aria-label="상위 5개 팀의 주차별 누적 승률 추이" viewBox="0 0 510 195" preserveAspectRatio="none">
+ {[0,25,50,75,100].map(v=><g key={v}><line x1="43" x2="495" y1={161-v*1.42} y2={161-v*1.42} stroke="#34354d" strokeDasharray="2 3"/><text x="2" y={165-v*1.42} fill="#9295b5" fontSize="12">{v}%</text></g>)}
+ {Array.from({length:finishedWeek},(_,i)=><g key={i}><text x={64+i*(410/(finishedWeek-1))} y="186" fill="#a4a5bf" textAnchor="middle" fontSize="12">{i+1}주</text></g>)}
+ {series.map(s=><g key={s.id} opacity={!focus||focus===s.id?1:.17}><polyline points={s.values.map((v,i)=>`${64+i*(410/(finishedWeek-1))},${161-v*1.42}`).join(" ")} fill="none" stroke={s.color} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/>{s.values.map((v,i)=><circle key={i} cx={64+i*(410/(finishedWeek-1))} cy={161-v*1.42} r="4.2" fill={s.color} stroke="#212038" strokeWidth="1.5"><title>{`${s.id} ${i+1}주차 ${v.toFixed(1)}%`}</title></circle>)}</g>)}
+ {Array.from({length:finishedWeek},(_,i)=><rect key={i} x={Math.max(43,64+i*(410/(finishedWeek-1))-45)} y="13" width="78" height="155" fill="transparent" onMouseEnter={()=>setPoint(i)} onMouseLeave={()=>setPoint(null)}/>)}
+ </svg>{point!==null&&<div className="chartTooltip"><b>{point+1}주차 누적</b>{series.filter(s=>!focus||focus===s.id).map(s=><span key={s.id}><i style={{background:s.color}}/>{s.id}<strong>{s.values[point].toFixed(1)}%</strong></span>)}</div>}</div></>
+}
 export default function Home(){
- const [tab,set]=useState(0);
- const [focus,pick]=useState(-1);
- const [game,next]=useState(0);
- const duo=[games[15+game].a,games[15+game].b];
- const badge=(i:number)=><b style={{color:colors[i]}}>◈ {teams[i]}</b>;
- return <div className="monitor">
- <style>{`
- .monitor{background:#0c0c19;color:#efefff;min-height:100vh;font:14px/1.5 Arial,sans-serif;font-variant-numeric:tabular-nums}
- .monitor header,.monitor nav,.monitor h2,.monitor .row,.monitor .tabs{display:flex;align-items:center;justify-content:space-between;gap:12px}
- .monitor header{padding:17px 3%;border-bottom:1px solid #32314d;flex-wrap:wrap}
- .monitor nav{overflow:auto;gap:26px;white-space:nowrap}
- .monitor nav a:first-child,.monitor a:hover{color:#b4a5ff;text-decoration:underline;text-underline-offset:6px}
- .monitor main{max-width:1660px;margin:auto;padding:20px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
- .monitor article,.monitor .tile{border:1px solid #333350;border-radius:15px;padding:20px;background:linear-gradient(130deg,#1e1e37,#131324);min-width:0}
- .monitor h2{font-size:18px;font-weight:bold;margin-bottom:16px}
- .monitor small{color:#b5b4d2}
- .monitor .hero{background:radial-gradient(ellipse at bottom,#6241bc66,transparent 70%),repeating-conic-gradient(from 45deg at 50% 140%,#272456 0deg,#13132d 12deg,#443782 14deg,#17152e 25deg);text-align:center;display:grid;place-content:center;justify-items:center}
- .monitor h1{font-size:clamp(26px,3vw,54px);font-weight:900;letter-spacing:-.05em;text-shadow:0 3px 16px #080821}
- .monitor .row{padding:8px 0;border-bottom:1px solid #ffffff0c}
- .monitor button{cursor:pointer;padding:5px 9px;border-radius:7px}
- .monitor button:hover,.monitor button[aria-pressed=true]{background:#534598}
- .monitor .mid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
- .monitor .stat{padding:14px;display:grid;gap:4px}
- .monitor .tile{padding:30px 18px;background:linear-gradient(145deg,#403179,#13132b 80%);font-size:18px;font-weight:bold}
- .monitor .tile svg{margin-bottom:22px;color:#beafff}
- .monitor .links{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
- @media(max-width:1100px){.monitor main>article{grid-column:span 6!important}.monitor main>.mid,.monitor main>.hero{grid-column:span 12!important}.monitor .links{grid-template-columns:repeat(3,1fr)}}
- @media(max-width:680px){.monitor main{padding:12px;gap:12px}.monitor main>article{grid-column:span 12!important}.monitor .mid,.monitor .links{grid-template-columns:repeat(2,minmax(0,1fr))}.monitor .mid>article:not(.stat){grid-column:span 2!important}.monitor header{display:grid;grid-template-columns:1fr auto}.monitor nav{grid-row:2;grid-column:span 2}.monitor .tabs{gap:1px}}
- `}</style>
- <Nav page=""/>
- <main>
- <article className="hero col-span-6" style={{minHeight:220}}><Zap size={40}/><h1>2026 LCK</h1><p>정규 시즌 · 3주차</p><Link href="/matches" className="mt-4 rounded-full border border-white/30 px-5 py-2 hover:bg-white/10">경기 일정 보기 →</Link></article>
- <article className="col-span-3"><h2>다음 경기 <button aria-label="이전 대진" onClick={()=>next((game+4)%5)}>‹</button><button aria-label="다음 대진" onClick={()=>next((game+1)%5)}>›</button></h2><div className="text-center">{games[15+game].date} · {games[15+game].time} KST</div><div className="row" style={{fontSize:20,marginTop:25}}>{badge(duo[0])}<small>VS</small>{badge(duo[1])}</div></article>
- <article className="col-span-3"><h2>리그 현황</h2>{["정규 시즌|3주 차","패치 버전|26.03","총 경기 수|15 / 20"].map(s=><div className="row" key={s}><small>{s.split("|")[0]}</small>{s.split("|")[1]}</div>)}</article>
- <article className="col-span-3"><h2>리그 순위 <Link href="/league">전체 기록 ›</Link></h2>{teams.map((t,i)=>({t,i,w:games.slice(0,15).filter(g=>(g.x>g.y?g.a:g.b)===i).length})).sort((a,b)=>b.w-a.w).map(({t,i,w},rank)=>{return <div key={t} className="row"><small>{rank+1}</small>{badge(i)}<span>{w}승 {3-w}패</span><small>{Math.round(w*100/3)}%</small></div>})}</article>
- <div className="mid col-span-6">{[Trophy,Clock,Swords,Shield].map((Icon,i)=><article className="stat" key={i}><Icon color="#a397ff"/><small>{["경기 수","평균 세트 시간","블루 승률","레드 승률"][i]}</small><strong className="text-xl">{["15","32:17","53.1%","46.9%"][i]}</strong></article>)}
- <article className="col-span-4"><h2>팀별 승률 추이 <small>누적 · 3주</small></h2><div className="tabs">{trend.map((_,i)=><button key={i} style={{color:colors[i]}} aria-pressed={focus===i} onClick={()=>pick(i===focus?-1:i)}>{teams[i]}</button>)}</div>
- <svg viewBox="0 0 460 260" width="100%" aria-label="주간 승률 예시">{[0,25,50,75,100].map(v=><g key={v}><text x="0" y={225-v*2} fill="#aaaac4" fontSize="13">{v}%</text><path d={"M45 "+(220-v*2)+"h400"} stroke="#38384b"/></g>)}{trend.map((a,i)=><g key={i}>{i<3&&<text x={45+i*192} y="250" fill="#aaaac4">{i+1}주</text>}<polyline points={a.map((v,j)=>(50+j*192)+","+(220-v*2)).join(" ")} fill="none" stroke={colors[i]} strokeWidth="3" opacity={focus===-1||focus===i?1:.12}/></g>)}</svg></article>
- <article className="col-span-4"><h2>메타 현황</h2><div className="tabs">{["픽률","밴율","승률"].map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>set(i)}>{t} TOP</button>)}</div>{[["요네","아지르","바루스","스카너","럼블"],["럼블","요네","아리","바이","애쉬"],["아리","바루스","바이","요네","아지르"]][tab].map((n,i)=><div className="row" key={n}><small>0{i+1}</small>{n}<strong>{[43,72,65][tab]-i*3}%</strong></div>)}</article></div>
- <article className="col-span-3"><h2>최근 경기 결과<Link href="/matches"><small>전체 보기 ›</small></Link></h2>{games.slice(10,15).reverse().map(({a,b,x,y},i)=><div key={a} style={{marginBottom:18}}><small>정규 시즌 · MATCH {15-i}</small><div className="row">{badge(a)}<strong>{x} : {y}</strong>{badge(b)}</div></div>)}</article>
- 
- </main></div>
+ const [next,setNext]=useState(0),[met,setMet]=useState<keyof typeof meta>("pick");
+ const game=upcomingMatches[next];
+ return <><Nav page="/"/><main className="dashboard content"><DemoNotice/>
+  <div className="topGrid">
+  <section className="hero panel"><div className="heroCopy"><span className="heroSeason">LEAGUE OF LEGENDS CHAMPIONS KOREA</span><h1>2026 LCK <b>SPRING</b></h1><p>정규 시즌 대시보드</p><Link href="/matches" className="heroLink"><CalendarDays size={15}/> 경기 일정 확인</Link></div></section>
+  <Panel title="다음 경기" className="nextPanel" action={<div className="iconGroup"><IconButton label="이전 대진" disabled={next===0} onClick={()=>setNext(n=>n-1)}><ChevronLeft size={18}/></IconButton><IconButton label="다음 대진" disabled={next===upcomingMatches.length-1} onClick={()=>setNext(n=>n+1)}><ChevronRight size={18}/></IconButton></div>}>
+    <div className="nextGame"><span>{season.title} · {game.week}주차</span><strong className="nextDate">{dateLabel(game.date)} {game.time} <small>KST</small></strong><div className="heroMatch"><TeamBadge id={game.home} large/><span>VS</span><TeamBadge id={game.away} large/></div><div className="matchIndicator">{next+1} / {upcomingMatches.length}</div></div>
+  </Panel>
+  <Panel title="리그 현황" className="leagueStatus" action={<span className="pill">데모 시즌</span>}><p className="seasonName">{season.title}</p><dl>{[["정규 시즌",currentWeek+"주 차"],["패치 버전",season.patch],["진행 경기",stats.matches+" / "+season.total],["시즌 기간",season.start+" – "+season.end]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl><div className="progress"><i style={{width:`${stats.matches/season.total*100}%`}}/></div></Panel>
+  </div>
+  <div className="middleGrid">
+   <Panel title="리그 순위" className="rankingPanel" action={<LinkAction href="/league">전체 기록</LinkAction>}><div className="tableScroll"><table className="rankTable"><thead><tr><th>#</th><th>팀</th><th>승</th><th>패</th><th>득실</th><th>최근</th></tr></thead><tbody>{rankings.map((r,i)=><tr key={r.team.id}><td><span className={`rankNum ${i<3?"topRank":""}`}>{i+1}</span></td><td><TeamBadge id={r.team.id}/></td><td>{r.wins}</td><td>{r.losses}</td><td className={r.diff>0?"positive":r.diff<0?"negative":""}>{r.diff>0?"+":""}{r.diff}</td><td className="streak">{r.streak.replace(" 연속","")}</td></tr>)}</tbody></table></div></Panel>
+   <div className="centerGrid">
+    <div className="kpiGrid">{kpis.map(({label,value,Icon},i)=><div className="kpi" key={label}><span className={`kpiIcon ${i===3?"red":i===2?"blue":""}`}><Icon size={23}/></span><div><small>{label}</small><strong>{value}</strong></div></div>)}</div>
+    <div className="analyticsGrid">
+      <Panel title="시즌 승률 추이" className="trendPanel" action={<small className="muted">누적 승률</small>}><Trend/></Panel>
+      <Panel title="메타 현황" className="metaPanel" action={<small className="muted">{season.patch}</small>}><Segments label="메타 지표" value={met} onChange={s=>setMet(s as keyof typeof meta)} options={[{label:"픽률 TOP",value:"pick"},{label:"밴율 TOP",value:"ban"},{label:"승률 TOP",value:"win"}]}/><div className="metaList">{meta[met].map(([name,rate],i)=><div className="metaRow" key={name}><span className="metaNum">{i+1}</span><span className="champAvatar" aria-hidden="true">{name[0]}</span><b>{name}</b><div className="metaBar"><i style={{width:`${rate}%`}}/></div><strong>{rate.toFixed(1)}%</strong></div>)}</div></Panel>
+    </div>
+   </div>
+   <Panel title="최근 경기 결과" className="resultsPanel" action={<LinkAction href="/matches">전체 보기</LinkAction>}>
+    {[...new Set(completedMatches.slice(-5).map(m=>m.date))].reverse().map(date=><div className="resultGroup" key={date}><p>{dateLabel(date)}</p>{completedMatches.slice(-5).filter(m=>m.date===date).reverse().map(m=><MatchCard key={m.id} match={m} compact/>)}</div>)}
+   </Panel>
+  </div>
+  <div className="featureGrid">{navItems.filter(n=>n.icon).map(({href,name,icon:Icon})=><Link key={href} href={href} className="featureTile"><div className="featureArt">{Icon&&<Icon strokeWidth={.8} size={100}/>}</div><div><h3>{name}<ChevronRight size={17}/></h3><span>(공사중)</span></div></Link>)}</div>
+ <footer className="footer"><span>LCK MONITOR</span><span>비공식 팬 프로젝트 · 경기 데이터 연동 전 UI 데모</span></footer>
+ </main></>
 }

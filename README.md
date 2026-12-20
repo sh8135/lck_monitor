@@ -55,3 +55,30 @@ AWS 비용이 발생하는 인프라 생성/배포는 별도 설정과 승인 �
 7. AWS 배포 및 운영 자동화
 
 세부 설계는 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), 접근 권한은 [docs/ACCESS.md](docs/ACCESS.md)를 참고하세요.
+
+## 프론트엔드 1차 구현
+
+- 기존 Next.js + TypeScript 프로젝트 유지. API나 서버 인프라와 분리된 정적 렌더링 가능한 UI입니다.
+- 대시보드 `/`, 경기 일정 `/matches`, 리그 기록 `/league` 구현. 다른 메뉴는 (공사중) 상태.
+- 경기 일정은 팀·상태·주차 필터, 월별 달력, 세트 상세를 제공합니다. 리그 기록은 누적 기준, 정렬, 상대 전적을 제공합니다.
+- **UI 데모 데이터입니다.** 실제 경기 결과·종료 시각·진행 일정·공식 메타 통계가 아닙니다. 경기 데이터와 파생 통계는 `lib/league-data.ts`에 모아 두었으며 메타 목록은 별도 예시값입니다. 팀 배지는 공식 로고 대신 텍스트 배지를 사용합니다.
+
+### 실행 및 검증
+
+Node.js 22 이상이 필요합니다.
+
+```bash
+npm ci
+npm run dev
+npm test
+npm run build
+npm start
+```
+
+AWS에서 Docker 컨테이너로 실행하려면 기존 `docker-compose.yml`을 이용할 수 있습니다. 기본 바인딩은 127.0.0.1:3000이며 외부 공개 시 TLS 역방향 프록시 설정이 필요합니다.
+
+```bash
+docker compose up -d --build
+```
+
+Cloudflare 등 정적 호스팅으로 이전하려면 `npm run build:static`을 사용하고 출력 디렉터리 `out/`을 배포합니다. 정적 모드에는 API Route, 서버 세션, 데이터베이스 연결을 추가하지 않습니다. 추후 API 연결 시 프론트엔드 화면과 데이터 공급자를 분리해 유지합니다.
