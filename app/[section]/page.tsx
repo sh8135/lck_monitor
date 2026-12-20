@@ -1,0 +1,5 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+const sections: Record<string,[string,string]>={matches:["경기 일정·결과","매치와 세트별 기록을 수집하고 조회합니다."],teams:["팀 분석","팀별 기록과 시즌별 성적을 비교합니다."],players:["선수 분석","선수 이적 이력을 보존하며 개인 기록을 분석합니다."],draft:["밴픽 분석","챔피언 픽·밴과 진영별 전략을 분석합니다."],analytics:["데이터 분석","기간·팀·선수·패치 필터로 데이터를 분석합니다."],archive:["데이터 아카이브","과거 시즌과 대회 기록을 보관합니다."],admin:["데이터 관리","인증·권한 관리 구현 전까지 관리 기능은 비활성화됩니다."]};
+export function generateStaticParams(){return Object.keys(sections).map(section=>({section}));}
+export default async function SectionPage({params}:{params:Promise<{section:string}>}){const {section}=await params;const data=sections[section];if(!data)notFound();return <main className="main"><div className="eyebrow">LCK / MONITOR</div><h1 className="title">{data[0]}</h1><p className="desc">{data[1]}</p><section className="panel" style={{marginTop:32}}><div className="empty">기능 개발 준비 중<br/>데이터 연동 전에는 실제 기록을 표시하지 않습니다.</div></section><p style={{marginTop:28}}><Link href="/" className="pill">← 대시보드로 돌아가기</Link></p></main>}
