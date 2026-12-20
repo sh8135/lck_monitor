@@ -5,7 +5,7 @@ import {Zap,Trophy,Clock,Swords,Shield} from "lucide-react";
 import {Nav,games} from "./League";
 const teams=["GEN","T1","HLE","DK","KT","DNF","BRO","NS","DRX","FOX"];
 const colors=["#ffcf68","#ff5177","#ffa05d","#ac9aff","#43cdc4","#608bff","#75cb83","#fa6464","#91aaff","#ffc153"];
-const trend=[[80,70,65,72,80],[45,60,55,70,75],[40,55,70,60,65],[60,50,55,45,50],[35,45,50,55,60]];
+const trend=teams.slice(0,5).map((_,i)=>[1,2,3].map(w=>100*games.filter(g=>g.w<w&&(g.x>g.y?g.a:g.b)===i).length/w));
 export default function Home(){
  const [tab,set]=useState(0);
  const [focus,pick]=useState(-1);
@@ -38,13 +38,13 @@ export default function Home(){
  `}</style>
  <Nav page=""/>
  <main>
- <article className="hero col-span-6"><Zap size={40}/><h1>2026 LCK</h1><p>정규 시즌 · 시즌 대시보드</p></article>
- <article className="col-span-3"><h2>다음 경기 <button aria-label="다음 대진" onClick={()=>next((game+1)%5)}>›</button></h2><div className="text-center">{games[15+game].date} · {games[15+game].time} KST</div><div className="row" style={{fontSize:20,marginTop:25}}>{badge(duo[0])}<small>VS</small>{badge(duo[1])}</div></article>
+ <article className="hero col-span-6" style={{minHeight:220}}><Zap size={40}/><h1>2026 LCK</h1><p>정규 시즌 · 3주차</p><Link href="/matches" className="mt-4 rounded-full border border-white/30 px-5 py-2 hover:bg-white/10">경기 일정 보기 →</Link></article>
+ <article className="col-span-3"><h2>다음 경기 <button aria-label="이전 대진" onClick={()=>next((game+4)%5)}>‹</button><button aria-label="다음 대진" onClick={()=>next((game+1)%5)}>›</button></h2><div className="text-center">{games[15+game].date} · {games[15+game].time} KST</div><div className="row" style={{fontSize:20,marginTop:25}}>{badge(duo[0])}<small>VS</small>{badge(duo[1])}</div></article>
  <article className="col-span-3"><h2>리그 현황</h2>{["정규 시즌|3주 차","패치 버전|26.03","총 경기 수|15 / 20"].map(s=><div className="row" key={s}><small>{s.split("|")[0]}</small>{s.split("|")[1]}</div>)}</article>
  <article className="col-span-3"><h2>리그 순위 <Link href="/league">전체 기록 ›</Link></h2>{teams.map((t,i)=>({t,i,w:games.slice(0,15).filter(g=>(g.x>g.y?g.a:g.b)===i).length})).sort((a,b)=>b.w-a.w).map(({t,i,w},rank)=>{return <div key={t} className="row"><small>{rank+1}</small>{badge(i)}<span>{w}승 {3-w}패</span><small>{Math.round(w*100/3)}%</small></div>})}</article>
  <div className="mid col-span-6">{[Trophy,Clock,Swords,Shield].map((Icon,i)=><article className="stat" key={i}><Icon color="#a397ff"/><small>{["경기 수","평균 세트 시간","블루 승률","레드 승률"][i]}</small><strong className="text-xl">{["15","32:17","53.1%","46.9%"][i]}</strong></article>)}
- <article className="col-span-4"><h2>팀별 승률 추이 <small>최근 5주</small></h2><div className="tabs">{trend.map((_,i)=><button key={i} style={{color:colors[i]}} aria-pressed={focus===i} onClick={()=>pick(i===focus?-1:i)}>{teams[i]}</button>)}</div>
- <svg viewBox="0 0 460 260" width="100%" aria-label="주간 승률 예시">{[0,25,50,75,100].map(v=><g key={v}><text x="0" y={225-v*2} fill="#aaaac4" fontSize="13">{v}%</text><path d={"M45 "+(220-v*2)+"h400"} stroke="#38384b"/></g>)}{trend.map((a,i)=><g key={i}><text x={45+i*96} y="250" fill="#aaaac4">{i+1}주</text><polyline points={a.map((v,j)=>(50+j*96)+","+(220-v*2)).join(" ")} fill="none" stroke={colors[i]} strokeWidth="3" opacity={focus===-1||focus===i?1:.12}/></g>)}</svg></article>
+ <article className="col-span-4"><h2>팀별 승률 추이 <small>누적 · 3주</small></h2><div className="tabs">{trend.map((_,i)=><button key={i} style={{color:colors[i]}} aria-pressed={focus===i} onClick={()=>pick(i===focus?-1:i)}>{teams[i]}</button>)}</div>
+ <svg viewBox="0 0 460 260" width="100%" aria-label="주간 승률 예시">{[0,25,50,75,100].map(v=><g key={v}><text x="0" y={225-v*2} fill="#aaaac4" fontSize="13">{v}%</text><path d={"M45 "+(220-v*2)+"h400"} stroke="#38384b"/></g>)}{trend.map((a,i)=><g key={i}>{i<3&&<text x={45+i*192} y="250" fill="#aaaac4">{i+1}주</text>}<polyline points={a.map((v,j)=>(50+j*192)+","+(220-v*2)).join(" ")} fill="none" stroke={colors[i]} strokeWidth="3" opacity={focus===-1||focus===i?1:.12}/></g>)}</svg></article>
  <article className="col-span-4"><h2>메타 현황</h2><div className="tabs">{["픽률","밴율","승률"].map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>set(i)}>{t} TOP</button>)}</div>{[["요네","아지르","바루스","스카너","럼블"],["럼블","요네","아리","바이","애쉬"],["아리","바루스","바이","요네","아지르"]][tab].map((n,i)=><div className="row" key={n}><small>0{i+1}</small>{n}<strong>{[43,72,65][tab]-i*3}%</strong></div>)}</article></div>
  <article className="col-span-3"><h2>최근 경기 결과<Link href="/matches"><small>전체 보기 ›</small></Link></h2>{games.slice(10,15).reverse().map(({a,b,x,y},i)=><div key={a} style={{marginBottom:18}}><small>정규 시즌 · MATCH {15-i}</small><div className="row">{badge(a)}<strong>{x} : {y}</strong>{badge(b)}</div></div>)}</article>
  
