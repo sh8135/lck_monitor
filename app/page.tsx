@@ -19,6 +19,7 @@ function Trend(){
  </svg>{point!==null&&<div className="chartTooltip"><b>{point+1}주차 누적</b>{series.filter(s=>!focus||focus===s.id).map(s=><span key={s.id}><i style={{background:s.color}}/>{s.id}<strong>{s.values[point].toFixed(1)}%</strong></span>)}</div>}</div></>
 }
 export default function Home(){
+ const [hidden,toggle]=useState(false);
  const [next,setNext]=useState(0),[met,setMet]=useState<keyof typeof meta>("pick");
  const game=upcomingMatches[next];
  return <><Nav page="/"/><main className="dashboard content"><DemoNotice/>
@@ -39,7 +40,8 @@ export default function Home(){
     </div>
    </div>
    <Panel title="최근 경기 결과" className="resultsPanel" action={<LinkAction href="/matches">전체 보기</LinkAction>}>
-    {[...new Set(completedMatches.slice(-5).map(m=>m.date))].reverse().map(date=><div className="resultGroup" key={date}><p>{dateLabel(date)}</p>{completedMatches.slice(-5).filter(m=>m.date===date).reverse().map(m=><MatchCard key={m.id} match={m} compact/>)}</div>)}
+    <button className="mb-3 rounded-lg bg-violet-400/15 px-3 py-2" aria-pressed={hidden} onClick={()=>toggle(!hidden)}>{hidden?"결과 보기":"결과 숨기기"}</button>
+    {!hidden&&[...new Set(completedMatches.slice(-5).map(m=>m.date))].reverse().map(date=><div className="resultGroup" key={date}><p>{dateLabel(date)}</p>{completedMatches.slice(-5).filter(m=>m.date===date).reverse().map(m=><MatchCard key={m.id} match={m} compact/>)}</div>)}
    </Panel>
   </div>
   <div className="featureGrid">{navItems.filter(n=>n.icon).map(({href,name,icon:Icon})=><Link key={href} href={href} className="featureTile"><div className="featureArt">{Icon&&<Icon strokeWidth={.8} size={100}/>}</div><div><h3>{name}<ChevronRight size={17}/></h3><span>(공사중)</span></div></Link>)}</div>
