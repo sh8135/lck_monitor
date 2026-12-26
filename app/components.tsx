@@ -9,7 +9,7 @@ export const navItems=[
   {href:"/teams",name:"팀 분석",icon:Users},{href:"/players",name:"선수 분석",icon:UserRound},{href:"/analysis",name:"경기 분석",icon:Swords},{href:"/draft",name:"밴픽 분석",icon:Layers},{href:"/analytics",name:"데이터랩",icon:Database},{href:"/archive",name:"아카이브",icon:Archive},
 ];
 export const isReady=(href:string)=>["/","/matches","/league"].includes(href);
-export function Brand(){return <Link href="/" className="brand" aria-label="LCK Monitor 홈"><span className="brandSymbol"><i/><i/><i/></span><span><strong>LCK <b>MONITOR</b></strong><small>Data &amp; Analytics Platform</small></span></Link>}
+export function Brand(){return <Link href="/" className="brand" aria-label="LCK Monitor 홈"><span className="brandSymbol" aria-hidden="true">LM</span><span><strong>LCK <b>MONITOR</b></strong><small>비공식 팬 통계 사이트</small></span></Link>}
 export function Nav({page}:{page:string}){
   const [query,setQuery]=useState(""),[open,setOpen]=useState(false),[menu,setMenu]=useState(false);
   const searchRef=useRef<HTMLDivElement>(null);
@@ -27,9 +27,13 @@ export function Nav({page}:{page:string}){
   {menu&&<div className="mobileMenu" id="mobile-menu"><nav aria-label="전체 메뉴">{navItems.map(item=><Link key={item.href} href={item.href} onClick={()=>setMenu(false)} aria-current={page===item.href?"page":undefined} className={page===item.href?"active":""}>{item.name}{!isReady(item.href)&&<span className="pill">(공사중)</span>}</Link>)}</nav></div>}
   </header>
 }
-export function DemoNotice(){return <div className="demoLine"><span><i/> UI 데모 · 예시 데이터</span><span>실제 경기 일정 및 결과와 다를 수 있습니다.</span></div>}
+export function DemoNotice(){return <div className="demoLine"><span><i/> 비공식 팬 사이트 · 예시 데이터</span><span>실제 경기 일정 및 결과와 다를 수 있습니다.</span></div>}
 export function Panel({title,action,children,className=""}:{title:string;action?:React.ReactNode;children:React.ReactNode;className?:string}){return <section className={`panel ${className}`}><div className="panelHeader"><h2>{title}</h2>{action}</div>{children}</section>}
-export function TeamBadge({id,large=false,name=true}:{id:string;large?:boolean;name?:boolean}){const team=teamById(id);return <span className={`teamBadge ${large?"large":""}`}><span className="teamMark" style={{"--team":team.color} as React.CSSProperties} aria-hidden="true">{id}</span>{name&&<strong>{id}</strong>}</span>}
+/** Original typographic identifier, not an official team logo or imitation. */
+export function TeamBadge({id,large=false}:{id:string;large?:boolean}){
+  const team=teamById(id);
+  return <span className={`teamBadge ${large?"large":""}`} title={team.name}><span className="teamMark" style={{"--team":team.color} as React.CSSProperties}>{id}</span></span>
+}
 export function Select({label,value,options,onChange}:{label:string;value:string;options:{label:string;value:string}[];onChange:(v:string)=>void}){return <label className="selectBox"><span className="sr-only">{label}</span><select aria-label={label} value={value} onChange={e=>onChange(e.target.value)}>{options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select><ChevronDown size={15}/></label>}
 export function Segments({options,value,onChange,label}:{options:{label:string;value:string}[];value:string;onChange:(s:string)=>void;label:string}){return <div className="segments" role="group" aria-label={label}>{options.map(o=><button key={o.value} aria-pressed={o.value===value} onClick={()=>onChange(o.value)}>{o.label}</button>)}</div>}
 export function LinkAction({href,children}:{href:string;children:React.ReactNode}){return <Link href={href} className="linkAction">{children}<ChevronRight size={14}/></Link>}
