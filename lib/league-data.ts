@@ -68,3 +68,33 @@ export const meta = {
 } as const;
 export const dateLabel=(date:string,weekday=true)=>{const d=new Date(date+"T00:00:00Z");return `${date.slice(5).replace("-",".")}${weekday?` (${"일월화수목금토"[d.getUTCDay()]})`:""}`};
 export const durationLabel=(n:number)=>`${Math.floor(n/60)}:${String(n%60).padStart(2,"0")}`;
+
+/** Side denotes the winning side of a set. The other participant played the opposite side. */
+export function teamBreakdowns(week=finishedWeek) {
+  return standings(week).map(row=>{
+    const games=completedMatches.filter(m=>m.week<=week&&[m.home,m.away].includes(row.team.id));
+    const sides={blue:{played:0,wins:0},red:{played:0,wins:0}};
+    let run=0,longestWin=0,longestLoss=0;
+    for(const m of games) {
+      run=matchWinner(m)===row.team.id?Math.max(run,0)+1:Math.min(run,0)-1;
+      longestWin=Math.max(longestWin,run);longestLoss=Math.max(longestLoss,-run);
+      for(const set of m.sets){
+        const won=set.winner===row.team.id;
+        const side=won?set.side:set.side==="blue"?"red":"blue";
+        sides[side].played++;if(won)sides[side].wins++;
+      }
+    }
+    return {team:row.team,streak:row.streak,longestWin,longestLoss,...sides};
+  });
+}
+export function weeklyRecords(teamId:string,week=finishedWeek){
+  return Array.from({length:week},(_,i)=>{
+    const games=completedMatches.filter(m=>m.week===i+1&&[m.home,m.away].includes(teamId));
+    const wins=games.filter(m=>matchWinner(m)===teamId).length;
+    const setDiff=games.reduce((n,m)=>n+(m.home===teamId?m.scores![0]-m.scores![1]:m.scores![1]-m.scores![0]),0);
+    return {week:i+1,wins,losses:games.length-wins,setDiff};
+  });
+}
+export function rankHistory(teamId:string,week=finishedWeek){
+  return Array.from({length:week},(_,i)=>standings(i+1).findIndex(r=>r.team.id===teamId)+1);
+}
