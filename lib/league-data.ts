@@ -98,3 +98,39 @@ export function weeklyRecords(teamId:string,week=finishedWeek){
 export function rankHistory(teamId:string,week=finishedWeek){
   return Array.from({length:week},(_,i)=>standings(i+1).findIndex(r=>r.team.id===teamId)+1);
 }
+
+export type ScheduleFilters = {team?:string;status?:string;week?:string;month?:string;day?:string};
+/** Month and day are YYYY-MM and YYYY-MM-DD, respectively. Filters compose. */
+export function filterScheduleMatches(filters:ScheduleFilters={},source:readonly Match[]=matches) {
+  return source.filter(m=>
+    (!filters.team||filters.team==="all"||m.home===filters.team||m.away===filters.team)&&
+    (!filters.status||filters.status==="all"||m.status===filters.status)&&
+    (!filters.week||filters.week==="all"||m.week===Number(filters.week))&&
+    (!filters.month||m.date.startsWith(filters.month+"-"))&&
+    (!filters.day||m.date===filters.day)
+  ).sort((a,b)=>(a.date+" "+a.time).localeCompare(b.date+" "+b.time)||a.id.localeCompare(b.id));
+}
+export function monthBounds(source:readonly Match[]=matches){
+  const months=[...new Set(source.map(m=>m.date.slice(0,7)))].sort();
+  return {first:months[0]??"",last:months.at(-1)??""};
+}
+export function shiftMonth(month:string,offset:number){
+  const [year,index]=month.split("-").map(Number);
+  return new Date(Date.UTC(year,index-1+offset,1)).toISOString().slice(0,7);
+}
+export function parseScheduleQuery(search:string){
+  const query=new URLSearchParams(search);
+  const match=matches.find(m=>m.id===query.get("match"));
+  const team=teams.find(t=>t.id===query.get("team"));
+  return {match,team:match?"all":team?.id??"all"};
+}
+export function matchSummary(m:Match){
+  if(m.status!=="completed"||!m.scores||!m.sets.length)return null;
+  const total=m.sets.reduce((n,s)=>n+s.duration,0);
+  const teamResults=[m.home,m.away].map(id=>({
+    id,wins:m.sets.filter(s=>s.winner===id).length,
+    blueWins:m.sets.filter(s=>s.side==="blue"&&s.winner===id).length,
+    redWins:m.sets.filter(s=>s.side==="red"&&s.winner===id).length,
+  }));
+  return {total,average:Math.round(total/m.sets.length),sets:m.sets.length,winner:matchWinner(m),teamResults};
+}

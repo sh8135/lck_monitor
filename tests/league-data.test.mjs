@@ -49,3 +49,42 @@ test("weekly totals and rank history agree with cumulative standings",()=>{
     assert.equal(rankHistory(r.team.id).at(-1),standings().findIndex(x=>x.team.id===r.team.id)+1);
   }
 });
+
+import {filterScheduleMatches,monthBounds,shiftMonth,parseScheduleQuery,matchSummary} from "../lib/league-data.ts";
+test("schedule month, day, team, week and status filters compose",()=>{
+  const month=matches[0].date.slice(0,7);
+  const filtered=filterScheduleMatches({month,team:"GEN",status:"completed"});
+  assert.ok(filtered.length);
+  assert.ok(filtered.every(m=>m.date.startsWith(month+"-")&&[m.home,m.away].includes("GEN")&&m.status==="completed"));
+  const match=filtered[0];
+  assert.equal(filterScheduleMatches({month,team:"GEN",status:"completed",day:match.date,week:String(match.week)}).length,1);
+  assert.equal(filterScheduleMatches({month:"1990-01"}).length,0);
+  assert.equal(filterScheduleMatches({status:"scheduled"}).length+completedMatches.length,matches.length);
+});
+test("calendar bounds derive from fixtures and month navigation handles year rollover",()=>{
+  assert.deepEqual(monthBounds(),{first:matches[0].date.slice(0,7),last:matches.at(-1).date.slice(0,7)});
+  assert.equal(shiftMonth("2026-12",1),"2027-01");
+  assert.equal(shiftMonth("2026-01",-1),"2025-12");
+});
+test("match query links select an exact match and invalid values are ignored",()=>{
+  const match=matches[10];
+  assert.equal(parseScheduleQuery("?match="+match.id).match,match);
+  assert.equal(parseScheduleQuery("?match="+match.id+"&team=T1").team,"all");
+  assert.equal(parseScheduleQuery("?team=GEN").team,"GEN");
+  assert.deepEqual(parseScheduleQuery("?team=invalid&match=invalid"),{match:undefined,team:"all"});
+});
+test("match detail aggregates set durations and side wins without inventing scheduled results",()=>{
+  for(const m of matches){
+    const summary=matchSummary(m);
+    if(m.status==="scheduled"){assert.equal(summary,null);continue}
+    assert.equal(summary.total,m.sets.reduce((sum,set)=>sum+set.duration,0));
+    assert.equal(summary.average,Math.round(summary.total/m.sets.length));
+    assert.equal(summary.sets,m.sets.length);
+    assert.equal(summary.winner,matchWinner(m));
+    for(let i=0;i<2;i++){
+      const row=summary.teamResults[i];
+      assert.equal(row.wins,m.scores[i]);
+      assert.equal(row.blueWins+row.redWins,row.wins);
+    }
+  }
+});

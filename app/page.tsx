@@ -30,7 +30,7 @@ export default function Home(){
   <div className="topGrid">
   <section className="hero panel"><div className="heroCopy"><span className="heroSeason">LEAGUE OF LEGENDS CHAMPIONS KOREA</span><h1>2026 LCK <b>SPRING</b></h1><p>정규 시즌 대시보드</p><Link href="/matches" className="heroLink"><CalendarDays size={15}/> 경기 일정 확인</Link></div></section>
   <Panel title="다음 경기" className="nextPanel" action={<div className="iconGroup"><IconButton label="이전 대진" disabled={next===0} onClick={()=>setNext(n=>n-1)}><ChevronLeft size={18}/></IconButton><IconButton label="다음 대진" disabled={next===upcomingMatches.length-1} onClick={()=>setNext(n=>n+1)}><ChevronRight size={18}/></IconButton></div>}>
-    <div className="nextGame"><span>{season.title} · {game.week}주차</span><strong className="nextDate">{dateLabel(game.date)} {game.time} <small>KST</small></strong><div className="heroMatch"><TeamBadge id={game.home} large/><span>VS</span><TeamBadge id={game.away} large/></div><div className="matchIndicator">{next+1} / {upcomingMatches.length}</div></div>
+    <div className="nextGame"><span>{season.title} · {game.week}주차</span><strong className="nextDate">{dateLabel(game.date)} {game.time} <small>KST</small></strong><div className="heroMatch"><TeamBadge id={game.home} large/><span>VS</span><TeamBadge id={game.away} large/></div><div className="matchIndicator">{next+1} / {upcomingMatches.length}</div><Link className="nextMatchLink" href={`/matches?match=${game.id}`}>경기 상세 <ChevronRight size={14}/></Link></div>
   </Panel>
   <Panel title="리그 현황" className="leagueStatus" action={<span className="pill">데모 시즌</span>}><p className="seasonName">{season.title}</p><dl>{[["정규 시즌",currentWeek+"주 차"],["패치 버전",season.patch],["진행 경기",stats.matches+" / "+season.total],["시즌 기간",season.start+" – "+season.end]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl><div className="progress"><i style={{width:`${stats.matches/season.total*100}%`}}/></div></Panel>
   </div>
@@ -44,7 +44,7 @@ export default function Home(){
     </div>
    </div>
    <Panel title="최근 경기 결과" className="resultsPanel" action={<div className="resultActions"><label className="spoilerSwitch"><input type="checkbox" checked={hidden} onChange={e=>toggle(e.target.checked)}/><span>스포일러 가리기</span></label><LinkAction href="/matches">전체 보기</LinkAction></div>}>
-    <div className="recentGrid">{completedMatches.slice(-5).reverse().map(m=><article className="recentCard" key={m.id}><p>{dateLabel(m.date)}</p><small>{m.week}주차 · {m.time}</small><MatchCard match={m} compact hidden={hidden}/>{hidden&&<small>결과 숨김</small>}</article>)}</div>
+    <div className="recentGrid">{completedMatches.slice(-5).reverse().map(m=><Link className="recentCard recentMatchLink" key={m.id} href={`/matches?match=${m.id}`} aria-label={`${dateLabel(m.date)} ${m.home} 대 ${m.away} 경기 상세`}><p>{dateLabel(m.date)}</p><small>{m.week}주차 · {m.time}</small><MatchCard match={m} compact hidden={hidden}/>{hidden&&<small>결과 숨김</small>}</Link>)}</div>
    </Panel>
   </div>
   <div className="featureGrid">{navItems.filter(n=>n.icon).map(({href,name,icon:Icon})=><Link key={href} href={href} className="featureTile"><div className="featureArt">{Icon&&<Icon strokeWidth={.8} size={100}/>}</div><div><h3>{name}<ChevronRight size={17}/></h3><span>(공사중)</span></div></Link>)}</div>
